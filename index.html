@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>连词成句练习</title>
+  <style>
+    body { font-family: sans-serif; max-width:600px; margin:0 auto; }
+    h2 { text-align:center; }
+    #timer { font-size:16px; margin-bottom:10px; }
+    .problem { margin-bottom:18px; }
+    .words { display:flex; flex-wrap: wrap; gap:4px; }
+    .answer { min-height:36px; border:1px solid #ccc; padding:2px 8px; margin-top:6px; }
+    .controls { margin:20px 0; text-align:center; }
+    button { margin:0 3px; }
+    .correct { color:green; }
+    .wrong { color:red; }
+    .result { font-weight:bold; }
+  </style>
+</head>
+<body>
+  <h2>连词成句练习</h2>
+  <div id="timer">作答时间：<span id="time">00:00</span></div>
+  <form id="quiz"></form>
+  <div class="controls">
+    <button type="button" onclick="checkAll()">全部检查</button>
+    <button type="button" onclick="resetAll()">全部重置</button>
+    <button type="button" onclick="downloadPDF()">下载为PDF</button>
+  </div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    // 题库数据，词语乱序
+    const problems = [
+      {words:["有","一双","手","我"], answer:"我有一双手。"},
+      {words:["有","一双","眼睛","我"], answer:"我有一双眼睛。"},
+      {words:["有","许多","小朋友","操场上"], answer:"操场上有许多小朋友。"},
+      {words:["有","一个","书包","桌子上"], answer:"桌子上有一个书包。"},
+      {words:["有","一支","铅笔","文具盒里"], answer:"文具盒里有一支铅笔。"},
+      {words:["有","一只","小猫","椅子下面"], answer:"椅子下面有一只小猫。"},
+      {words:["有","两位","老师","课室里"], answer:"课室里有两位老师。"},
+      {words:["有","十本","故事书","书架上"], answer:"书架上有十本故事书。"},
+      {words:["有","两棵树","公园里"], answer:"公园里有两棵树。"},
+      {words:["有","四条鱼","小河里"], answer:"小河里有四条鱼。"},
+      {words:["有","三朵白云","天空中"], answer:"天空中有三朵白云。"},
+      {words:["有","两只","小松鼠","大树下"], answer:"大树下有两只小松鼠。"}
+    ];
+    let seconds = 0, timerInt, quizStarted = false;
+    function startTimer() {
+      if (!quizStarted) { quizStarted = true; timerInt = setInterval(()=>{ seconds++; updateTime(); },1000);}
+    }
+    function stopTimer() { clearInterval(timerInt); }
+    function updateTime() {
+      document.getElementById('time').innerText =
+        (Math.floor(seconds/60)).toString().padStart(2,'0') + ':' + (seconds%60).toString().padStart(2,'0');
+    }
+    function createProblem(idx) {
+      const problem = problems[idx];
+      // 随机顺序
+      let wordList = [...problem.words];
+      wordList.sort(()=>Math.random()-0.5);
+      return `
+      <div class="problem" data-idx="${idx}">
+        <div><strong>题目${idx+1}：</strong></div>
+        <div class="words" id="words-${idx}">
+          ${wordList.map((w,i)=>`<button type="button" onclick="addWord(${idx}, ${i})">${w}</button>`).join('')}
+        </div>
+        <div class="answer" id="answer-${idx}"></div>
+        <span class="result" id="result-${idx}"></span>
+        <button type="button" onclick="clearAnswer(${idx})">清空本题</button>
+      </div>
+      `;
+    }
+    function renderQuiz() {
+      let html = '';
+      for (let i=0;i<problems.length;i++) html += createProblem(i);
+      document.getElementById('quiz').innerHTML = html;
+    }
+    window.addWord = function(idx, wordIdx) {
+      startTimer();
+      let wordsEl = document.getElementById(`words-${idx}`);
+      let btns = wordsEl.querySelectorAll('button');
+      let w = btns[wordIdx].innerText;
+      btns[wordIdx].disabled = true;
+      let answerEl = document.getElementById(`answer-${idx}`);
+      answerEl.innerText += w + ' ';
+      document.getElementById(`result-${idx}`).innerText = '';
+    }
+    window.clearAnswer = function(idx){
+      let wordsEl = document.getElementById(`words-${idx}`);
+      let btns = wordsEl.querySelectorAll('button');
+      btns.forEach(b=>b.disabled=false);
+      document.getElementById(`answer-${idx}`).innerText = '';
+      document.getElementById(`result-${idx}`).innerText = '';
+    }
+    window.checkAll = function() {
+      let isAllCorrect = true;
+      for (let i=0;i<problems.length;i++) {
+        let ans = document.getElementById(`answer-${i}`).innerText.trim().replace(/\s+/g,'');
+        let expected = problems[i].answer.replace(/[。]/g,'');
+        if (ans == expected) {
+          document.getElementById(`result-${i}`).innerText = "✔";
+          document.getElementById(`result-${i}`).className = "result correct";
+        } else {
+          document.getElementById(`result-${i}`).innerText = "✖";
+          document.getElementById(`result-${i}`).className = "result wrong";
+          isAllCorrect = false;
+        }
+      }
+      if(isAllCorrect) stopTimer();
+    }
+    window.resetAll = function() {
+      stopTimer();
+      quizStarted = false;
+      seconds = 0;
+      updateTime();
+      renderQuiz();
+    }
+    window.downloadPDF = function() {
+      const { jsPDF } = window.jspdf;
+      let doc = new jsPDF();
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(14);
+      doc.text("连词成句练习", 80, 20);
+      let y = 30;
+      for (let i=0;i<problems.length;i++) {
+        let ans = document.getElementById(`answer-${i}`).innerText.trim();
+        doc.text(`题目${i+1}: ${problems[i].words.join(' ')}\n我的答案: ${ans || '--'}`, 16, y);
+        y += 14;
+        if (y > 270) { doc.addPage(); y = 20; }
+      }
+      doc.save("连词成句练习.pdf");
+    }
+    renderQuiz();
+  </script>
+</body>
+</html>
